@@ -1,0 +1,312 @@
+<?php
+/**
+ * Copyright © Mage2Expert. All rights reserved.
+ *
+ * Hyvä replacement for Mage2Expert_MultiWishlist::customer/wishlist/view.phtml (one wishlist and its items).
+ */
+declare(strict_types=1);
+
+use Hyva\Theme\Model\ViewModelRegistry;
+use Hyva\Theme\ViewModel\HyvaCsp;
+use Hyva\Theme\ViewModel\LucideIcons;
+use Mage2Expert\MultiWishlist\Block\Customer\WishlistView;
+use Magento\Framework\Escaper;
+
+/** @var WishlistView $block */
+/** @var Escaper $escaper */
+/** @var ViewModelRegistry $viewModels */
+/** @var HyvaCsp $hyvaCsp */
+
+$wishlist = $block->getWishlist();
+if (!$wishlist) {
+    return;
+}
+
+/** @var LucideIcons $lucideIcons */
+$lucideIcons = $viewModels->require(LucideIcons::class);
+$items = $block->getItemCollection();
+$hasItems = (bool)$items->getSize();
+?>
+<section id="multiwishlist-view"
+         class="mage2expert-multiwishlist-view mb-8"
+         data-wishlist-id="<?= (int)$wishlist->getEntityId() ?>"
+         data-rename-url="<?= $escaper->escapeUrl($block->getRenameUrl()) ?>"
+         data-update-qty-url="<?= $escaper->escapeUrl($block->getUpdateQtyUrl()) ?>"
+         data-remove-url="<?= $escaper->escapeUrl($block->getRemoveUrl()) ?>"
+         data-move-to-cart-url="<?= $escaper->escapeUrl($block->getMoveToCartUrl()) ?>"
+         aria-labelledby="multiwishlist-name">
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="multiwishlist-name" class="text-xl font-medium"><?= $escaper->escapeHtml($wishlist->getName()) ?></h2>
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" class="btn" data-multiwishlist-rename>
+                <?= $escaper->escapeHtml(__('Rename')) ?>
+            </button>
+            <?php if ($block->isSharingEnabled() && $hasItems): ?>
+                <a class="btn" href="<?= $escaper->escapeUrl($block->getShareUrl($wishlist)) ?>">
+                    <?= $escaper->escapeHtml(__('Share Wishlist')) ?>
+                </a>
+            <?php endif; ?>
+            <a class="btn" href="<?= $escaper->escapeUrl($block->getListUrl()) ?>">
+                <?= $escaper->escapeHtml(__('Back to My Wishlists')) ?>
+            </a>
+        </div>
+    </div>
+
+    <?php if ($hasItems): ?>
+        <?php if ($items->getLastPageNumber() > 1): ?>
+            <div class="mb-4" data-multiwishlist-toolbar><?= /* @noEscape */ $block->getPagerHtml() ?></div>
+        <?php endif; ?>
+
+        <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-multiwishlist-grid>
+            <?php foreach ($items as $item): ?>
+                <?php
+                $product = $block->getItemProduct($item);
+                $itemId = (int)$item->getItemId();
+                $itemName = $product ? ($item->getName() ?: $product->getName()) : $item->getName();
+                $copyLabel = __('Add %1 to another wishlist', $itemName);
+                ?>
+                <li class="card relative flex flex-col gap-3" data-item-id="<?= (int)$itemId ?>">
+                    <button type="button"
+                            class="absolute right-2 top-2 rounded-full bg-white p-1 text-gray-500 shadow
+                                   hover:text-red-700"
+                            data-multiwishlist-remove
+                            title="<?= $escaper->escapeHtmlAttr(__('Remove from Wishlist')) ?>"
+                            aria-label="<?= $escaper->escapeHtmlAttr(__('Remove %1 from Wishlist', $itemName)) ?>">
+                        <?= $lucideIcons->xHtml('', 18, 18, ['aria-hidden' => 'true']) ?>
+                    </button>
+
+                    <?php if ($product): ?>
+                        <a href="<?= $escaper->escapeUrl($product->getProductUrl()) ?>" class="block" tabindex="-1">
+                            <img class="mx-auto h-auto max-w-full"
+                                 src="<?= $escaper->escapeUrl($block->getProductImageUrl($product)) ?>"
+                                 loading="lazy"
+                                 alt="<?= $escaper->escapeHtmlAttr($itemName) ?>"
+                                 width="<?= (int)$block->getImageWidth() ?>">
+                        </a>
+                    <?php endif; ?>
+
+                    <p class="font-semibold">
+                        <?php if ($product): ?>
+                            <a class="hover:underline" href="<?= $escaper->escapeUrl($product->getProductUrl()) ?>">
+                                <?= $escaper->escapeHtml($itemName) ?>
+                            </a>
+                        <?php else: ?>
+                            <?= $escaper->escapeHtml($itemName) ?>
+                            <span class="block text-sm font-normal text-gray-600">
+                                <?= $escaper->escapeHtml(__('(no longer available)')) ?>
+                            </span>
+                        <?php endif; ?>
+                    </p>
+
+                    <?php if ($product): ?>
+                        <p class="text-lg font-semibold">
+                            <?= /* @noEscape */ $block->getFormattedPrice($product) ?>
+                        </p>
+                        <div class="mt-auto flex flex-wrap items-end gap-2">
+                            <div>
+                                <label class="block text-sm" for="qty-<?= (int)$itemId ?>">
+                                    <?= $escaper->escapeHtml(__('Qty')) ?>
+                                </label>
+                                <input type="number"
+                                       id="qty-<?= (int)$itemId ?>"
+                                       class="form-input qty w-20 text-center"
+                                       data-multiwishlist-qty
+                                       min="1"
+                                       step="1"
+                                       value="<?= (float)$item->getQty() ?>">
+                            </div>
+                            <button type="button" class="btn btn-primary" data-multiwishlist-move-to-cart>
+                                <?= $escaper->escapeHtml(__('Add to Cart')) ?>
+                            </button>
+                            <button type="button"
+                                    class="btn p-2"
+                                    data-action="multiwishlist-add"
+                                    data-product-id="<?= (int)$product->getId() ?>"
+                                    title="<?= $escaper->escapeHtmlAttr(__('Add to Wishlist')) ?>"
+                                    aria-label="<?= $escaper->escapeHtmlAttr($copyLabel) ?>">
+                                <?= $lucideIcons->heartHtml('', 20, 20, ['aria-hidden' => 'true']) ?>
+                            </button>
+                        </div>
+                    <?php endif; ?>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+
+        <div class="mt-6 flex flex-wrap items-center justify-between gap-4" data-multiwishlist-toolbar>
+            <div><?= /* @noEscape */ $block->getPagerHtml() ?></div>
+            <button type="button" class="btn btn-primary" data-multiwishlist-move-all>
+                <?= $escaper->escapeHtml(__('Add All to Cart')) ?>
+            </button>
+        </div>
+    <?php endif; ?>
+
+    <p class="message info empty" data-multiwishlist-empty<?= $hasItems ? ' hidden' : '' ?>>
+        <span><?= $escaper->escapeHtml(__('This wishlist has no items yet.')) ?></span>
+    </p>
+
+    <dialog id="multiwishlist-rename-dialog"
+            class="m-auto w-full max-w-md rounded-lg p-0 shadow-xl"
+            aria-labelledby="multiwishlist-rename-title">
+        <form method="dialog" class="space-y-4 p-5" data-multiwishlist-rename-form>
+            <h3 id="multiwishlist-rename-title" class="text-lg font-semibold">
+                <?= $escaper->escapeHtml(__('Rename Wishlist')) ?>
+            </h3>
+            <div>
+                <label for="multiwishlist-rename-input" class="mb-1 block">
+                    <?= $escaper->escapeHtml(__('Enter a new name for this wishlist:')) ?>
+                </label>
+                <input type="text"
+                       id="multiwishlist-rename-input"
+                       class="form-input w-full"
+                       maxlength="255"
+                       required>
+            </div>
+            <div class="flex justify-end gap-2">
+                <button type="button" class="btn" data-multiwishlist-rename-cancel>
+                    <?= $escaper->escapeHtml(__('Cancel')) ?>
+                </button>
+                <button type="submit" class="btn btn-primary"><?= $escaper->escapeHtml(__('Save')) ?></button>
+            </div>
+        </form>
+    </dialog>
+</section>
+<script>
+(() => {
+    'use strict';
+
+    const T = {
+        renamed: '<?= $escaper->escapeJs(__('Wishlist renamed to "%1".')) ?>',
+        unableRename: '<?= $escaper->escapeJs(__('Unable to rename the wishlist.')) ?>',
+        unableQty: '<?= $escaper->escapeJs(__('Unable to update the quantity.')) ?>',
+        unableRemove: '<?= $escaper->escapeJs(__('Unable to remove the item.')) ?>'
+    };
+    const root = document.getElementById('multiwishlist-view');
+    const wishlistId = root.dataset.wishlistId;
+    const nameEl = document.getElementById('multiwishlist-name');
+    const renameDialog = document.getElementById('multiwishlist-rename-dialog');
+    const renameInput = document.getElementById('multiwishlist-rename-input');
+    const renameTrigger = root.querySelector('[data-multiwishlist-rename]');
+
+    const showMessage = (type, text) => typeof window.dispatchMessages === 'function'
+        && window.dispatchMessages([{type, text}], 5000);
+
+    const post = (url, data) => fetch(url, {
+        method: 'POST',
+        body: new URLSearchParams(Object.assign({form_key: hyva.getFormKey()}, data)),
+        headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'},
+        credentials: 'same-origin'
+    }).then((response) => {
+        if (!response.ok) {
+            throw new Error(String(response.status));
+        }
+        return response.json();
+    });
+
+    const moveToCart = (itemId) => {
+        const data = {id: wishlistId};
+        if (itemId) {
+            data.item_id = itemId;
+        }
+        hyva.postForm({action: root.dataset.moveToCartUrl, data});
+    };
+
+    root.addEventListener('click', (event) => {
+        const target = event.target;
+        const row = target.closest('[data-item-id]');
+
+        if (target.closest('[data-multiwishlist-rename]')) {
+            renameInput.value = nameEl.textContent.trim();
+            renameDialog.showModal();
+            renameInput.focus();
+            renameInput.select();
+            return;
+        }
+        if (target.closest('[data-multiwishlist-rename-cancel]')) {
+            renameDialog.close();
+            return;
+        }
+        if (target.closest('[data-multiwishlist-move-all]')) {
+            moveToCart(null);
+            return;
+        }
+        if (row && target.closest('[data-multiwishlist-move-to-cart]')) {
+            moveToCart(row.dataset.itemId);
+            return;
+        }
+        const removeButton = target.closest('[data-multiwishlist-remove]');
+        if (row && removeButton) {
+            removeButton.disabled = true;
+            post(root.dataset.removeUrl, {id: wishlistId, item_id: row.dataset.itemId}).then((response) => {
+                if (!response.success) {
+                    removeButton.disabled = false;
+                    showMessage('error', response.message || T.unableRemove);
+                    return;
+                }
+                const next = row.nextElementSibling || row.previousElementSibling;
+                row.remove();
+                window.dispatchEvent(new CustomEvent('reload-customer-section-data'));
+                if (!root.querySelector('[data-item-id]')) {
+                    root.querySelectorAll('[data-multiwishlist-grid], [data-multiwishlist-toolbar]')
+                        .forEach((element) => {
+                            element.hidden = true;
+                        });
+                    root.querySelector('[data-multiwishlist-empty]').hidden = false;
+                    nameEl.setAttribute('tabindex', '-1');
+                    nameEl.focus();
+                } else if (next) {
+                    const focusTarget = next.querySelector('[data-multiwishlist-remove]');
+                    if (focusTarget) {
+                        focusTarget.focus();
+                    }
+                }
+            }).catch(() => {
+                removeButton.disabled = false;
+                showMessage('error', T.unableRemove);
+            });
+        }
+    });
+
+    root.addEventListener('change', (event) => {
+        const input = event.target.closest('[data-multiwishlist-qty]');
+        const row = input && input.closest('[data-item-id]');
+        if (!row) {
+            return;
+        }
+        post(root.dataset.updateQtyUrl, {id: wishlistId, item_id: row.dataset.itemId, qty: input.value})
+            .then((response) => {
+                if (response.success) {
+                    input.value = response.qty;
+                } else {
+                    showMessage('error', response.message || T.unableQty);
+                }
+            })
+            .catch(() => showMessage('error', T.unableQty));
+    });
+
+    renameDialog.addEventListener('close', () => renameTrigger.focus());
+    renameDialog.addEventListener('click', (event) => {
+        if (event.target === renameDialog) {
+            renameDialog.close();
+        }
+    });
+    root.querySelector('[data-multiwishlist-rename-form]').addEventListener('submit', (event) => {
+        event.preventDefault();
+        const name = renameInput.value.trim();
+        if (!name) {
+            renameInput.focus();
+            return;
+        }
+        post(root.dataset.renameUrl, {id: wishlistId, name}).then((response) => {
+            if (response.success) {
+                nameEl.textContent = response.name;
+                renameDialog.close();
+                window.dispatchEvent(new CustomEvent('reload-customer-section-data'));
+                showMessage('success', T.renamed.replace('%1', response.name));
+            } else {
+                showMessage('error', response.message || T.unableRename);
+            }
+        }).catch(() => showMessage('error', T.unableRename));
+    });
+})();
+</script>
+<?php $hyvaCsp->registerInlineScript() ?>

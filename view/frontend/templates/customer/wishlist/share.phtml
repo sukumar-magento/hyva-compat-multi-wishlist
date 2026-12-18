@@ -1,0 +1,125 @@
+<?php
+/**
+ * Copyright © Mage2Expert. All rights reserved.
+ *
+ * Hyvä replacement for Mage2Expert_MultiWishlist::customer/wishlist/share.phtml.
+ */
+declare(strict_types=1);
+
+use Hyva\Theme\ViewModel\HyvaCsp;
+use Mage2Expert\MultiWishlist\Block\Customer\WishlistShare;
+use Magento\Framework\Escaper;
+
+/** @var WishlistShare $block */
+/** @var Escaper $escaper */
+/** @var HyvaCsp $hyvaCsp */
+
+$wishlist = $block->getWishlist();
+if (!$wishlist) {
+    return;
+}
+$emailsHint = __('One email per line, or comma separated');
+?>
+<section class="mage2expert-multiwishlist-share mb-8 max-w-2xl" aria-labelledby="multiwishlist-share-title">
+    <h2 id="multiwishlist-share-title" class="mb-4 text-xl font-medium">
+        <?= $escaper->escapeHtml(__('Share "%1"', $wishlist->getName())) ?>
+    </h2>
+
+    <?php if ($wishlist->getShareToken()): ?>
+        <div class="card mb-6">
+            <label for="multiwishlist-share-link" class="mb-1 block font-semibold">
+                <?= $escaper->escapeHtml(__('Shareable Link')) ?>
+            </label>
+            <div class="flex flex-wrap gap-2">
+                <input type="text"
+                       id="multiwishlist-share-link"
+                       class="form-input min-w-0 flex-1"
+                       readonly
+                       value="<?= $escaper->escapeHtmlAttr($block->getShareLink($wishlist)) ?>">
+                <button type="button" class="btn" id="multiwishlist-share-copy">
+                    <?= $escaper->escapeHtml(__('Copy Link')) ?>
+                </button>
+            </div>
+            <p class="sr-only" role="status" id="multiwishlist-share-copy-status"></p>
+        </div>
+    <?php endif; ?>
+
+    <form action="<?= $escaper->escapeUrl($block->getSendShareUrl()) ?>" method="post" class="card">
+        <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($block->getFormKey()) ?>">
+        <fieldset class="space-y-4">
+            <legend class="mb-2 text-lg font-medium"><?= $escaper->escapeHtml(__('Share by Email')) ?></legend>
+            <div class="field required">
+                <label for="multiwishlist-share-emails" class="label">
+                    <span><?= $escaper->escapeHtml(__('Recipient Emails')) ?></span>
+                </label>
+                <textarea name="emails"
+                          id="multiwishlist-share-emails"
+                          class="form-textarea w-full"
+                          rows="3"
+                          required
+                          placeholder="<?= $escaper->escapeHtmlAttr($emailsHint) ?>"></textarea>
+            </div>
+            <div class="field">
+                <label for="multiwishlist-share-subject" class="label">
+                    <span><?= $escaper->escapeHtml(__('Subject')) ?></span>
+                </label>
+                <input type="text"
+                       name="subject"
+                       id="multiwishlist-share-subject"
+                       class="form-input w-full"
+                       value="<?= $escaper->escapeHtmlAttr(__('Check out my wishlist "%1"', $wishlist->getName())) ?>">
+            </div>
+            <div class="field">
+                <label for="multiwishlist-share-message" class="label">
+                    <span><?= $escaper->escapeHtml(__('Message')) ?></span>
+                </label>
+                <textarea name="message"
+                          id="multiwishlist-share-message"
+                          class="form-textarea w-full"
+                          rows="4"></textarea>
+            </div>
+        </fieldset>
+        <div class="mt-4">
+            <button type="submit" class="btn btn-primary"><?= $escaper->escapeHtml(__('Send')) ?></button>
+        </div>
+    </form>
+</section>
+<script>
+(() => {
+    'use strict';
+
+    const input = document.getElementById('multiwishlist-share-link');
+    const button = document.getElementById('multiwishlist-share-copy');
+    const status = document.getElementById('multiwishlist-share-copy-status');
+    if (!input || !button) {
+        return;
+    }
+    const copied = '<?= $escaper->escapeJs(__('Copied!')) ?>';
+    
+
+    input.addEventListener('focus', () => input.select());
+    const label = button.textContent.trim();
+    button.addEventListener('click', () => {
+        input.select();
+        input.setSelectionRange(0, 99999);
+        const done = () => {
+            button.textContent = copied;
+            status.textContent = copied;
+            window.setTimeout(() => {
+                button.textContent = label;
+                status.textContent = '';
+            }, 2000);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(input.value).then(done, () => {
+                document.execCommand('copy');
+                done();
+            });
+        } else {
+            document.execCommand('copy');
+            done();
+        }
+    });
+})();
+</script>
+<?php $hyvaCsp->registerInlineScript() ?>

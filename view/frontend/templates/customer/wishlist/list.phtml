@@ -1,0 +1,147 @@
+<?php
+/**
+ * Copyright © Mage2Expert. All rights reserved.
+ *
+ * Hyvä replacement for Mage2Expert_MultiWishlist::customer/wishlist/list.phtml ("My Wishlists").
+ */
+declare(strict_types=1);
+
+use Hyva\Theme\ViewModel\HyvaCsp;
+use Mage2Expert\MultiWishlist\Block\Customer\WishlistList;
+use Magento\Framework\Escaper;
+
+/** @var WishlistList $block */
+/** @var Escaper $escaper */
+/** @var HyvaCsp $hyvaCsp */
+
+$wishlists = $block->getWishlists();
+$deleteConfirm = __('Are you sure you want to delete this wishlist?');
+?>
+<section id="multiwishlist-list" class="mage2expert-multiwishlist-list mb-8" aria-labelledby="multiwishlist-list-title">
+    <h2 id="multiwishlist-list-title" class="mb-4 text-xl font-medium">
+        <?= $escaper->escapeHtml(__('My Wishlists')) ?>
+    </h2>
+
+    <?php if ($wishlists): ?>
+        <ul class="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <?php foreach ($wishlists as $wishlist): ?>
+                <?php $count = (int)$wishlist->getItemsCount(); ?>
+                <?php $deleteLabel = __('Delete %1', $wishlist->getName()); ?>
+                <li class="card flex flex-col gap-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <a href="<?= $escaper->escapeUrl($block->getViewUrl($wishlist)) ?>"
+                           class="text-lg font-semibold hover:underline">
+                            <?= $escaper->escapeHtml($wishlist->getName()) ?>
+                        </a>
+                        <?php if ($wishlist->isDefault()): ?>
+                            <span class="rounded bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-700">
+                                <?= $escaper->escapeHtml(__('Default')) ?>
+                            </span>
+                        <?php endif; ?>
+                    </div>
+                    <p class="text-sm text-gray-600">
+                        <?= (int)$count ?>
+                        <?= $escaper->escapeHtml($count === 1 ? __('item') : __('items')) ?>
+                    </p>
+                    <div class="mt-auto flex flex-wrap items-center gap-2">
+                        <a href="<?= $escaper->escapeUrl($block->getViewUrl($wishlist)) ?>"
+                           class="btn btn-secondary">
+                            <?= $escaper->escapeHtml(__('View')) ?>
+                        </a>
+                        <?php if (!$wishlist->isDefault()): ?>
+                            <form action="<?= $escaper->escapeUrl($block->getDeleteUrl($wishlist)) ?>"
+                                  method="post"
+                                  data-multiwishlist-delete
+                                  data-confirm="<?= $escaper->escapeHtmlAttr($deleteConfirm) ?>">
+                                <input type="hidden" name="form_key"
+                                       value="<?= $escaper->escapeHtmlAttr($block->getFormKey()) ?>">
+                                <button type="submit"
+                                        class="btn"
+                                        aria-label="<?= $escaper->escapeHtmlAttr($deleteLabel) ?>">
+                                    <?= $escaper->escapeHtml(__('Delete')) ?>
+                                </button>
+                            </form>
+                        <?php endif; ?>
+                    </div>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    <?php else: ?>
+        <p class="mb-8"><?= $escaper->escapeHtml(__('You have no saved wishlists yet.')) ?></p>
+    <?php endif; ?>
+
+    <form id="multiwishlist-create-form"
+          class="card max-w-xl"
+          data-create-url="<?= $escaper->escapeUrl($block->getCreateUrl()) ?>">
+        <h3 class="mb-3 text-lg font-medium"><?= $escaper->escapeHtml(__('Create New Wishlist')) ?></h3>
+        <div class="flex flex-wrap gap-2">
+            <label for="multiwishlist-create-name" class="sr-only">
+                <?= $escaper->escapeHtml(__('Wishlist name')) ?>
+            </label>
+            <input type="text"
+                   id="multiwishlist-create-name"
+                   name="name"
+                   class="form-input min-w-0 flex-1"
+                   maxlength="255"
+                   required
+                   placeholder="<?= $escaper->escapeHtmlAttr(__('Wishlist name')) ?>">
+            <button type="submit" class="btn btn-primary">
+                <?= $escaper->escapeHtml(__('Create')) ?>
+            </button>
+        </div>
+    </form>
+</section>
+<script>
+(() => {
+    'use strict';
+
+    const unable = '<?= $escaper->escapeJs(__('Unable to create the wishlist.')) ?>';
+    const root = document.getElementById('multiwishlist-list');
+    const createForm = document.getElementById('multiwishlist-create-form');
+    const showMessage = (type, text) => typeof window.dispatchMessages === 'function'
+        && window.dispatchMessages([{type, text}], 5000);
+
+    root.addEventListener('submit', (event) => {
+        const form = event.target;
+        if (form.hasAttribute('data-multiwishlist-delete')) {
+            // eslint-disable-next-line no-alert
+            if (!window.confirm(form.dataset.confirm)) {
+                event.preventDefault();
+            }
+            return;
+        }
+        if (form !== createForm) {
+            return;
+        }
+        event.preventDefault();
+
+        const input = createForm.querySelector('input[name="name"]');
+        const name = input.value.trim();
+        if (!name) {
+            input.focus();
+            return;
+        }
+        const button = createForm.querySelector('button[type="submit"]');
+        button.disabled = true;
+
+        fetch(createForm.dataset.createUrl, {
+            method: 'POST',
+            body: new URLSearchParams({name, form_key: hyva.getFormKey()}),
+            headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'},
+            credentials: 'same-origin'
+        }).then((response) => response.json()).then((response) => {
+            if (response.success) {
+                window.dispatchEvent(new CustomEvent('reload-customer-section-data'));
+                window.location.reload();
+                return;
+            }
+            button.disabled = false;
+            showMessage('error', response.message || unable);
+        }).catch(() => {
+            button.disabled = false;
+            showMessage('error', unable);
+        });
+    });
+})();
+</script>
+<?php $hyvaCsp->registerInlineScript() ?>

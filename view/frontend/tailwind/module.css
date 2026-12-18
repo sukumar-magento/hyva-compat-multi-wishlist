@@ -1,0 +1,24 @@
+@source "../templates";
+
+/* Mage2Expert Multiple Wishlists - Hyvä styles */
+.mage2expert-multiwishlist-dialog::backdrop {
+    background: rgba(0, 0, 0, .5);
+}
+
+.mage2expert-multiwishlist-update-label {
+    font-size: .875rem;
+    margin-left: .25rem;
+}
+
+/* "Move to Wishlist" link rendered by the base module for each cart item */
+.cart.item a.multiwishlist-add[data-cart-item-id] {
+    border: 1px solid currentColor;
+    border-radius: .25rem;
+    font-size: .875rem;
+    padding: .375rem .75rem;
+    text-decoration: none;
+}
+
+.cart.item a.multiwishlist-add[data-cart-item-id]:hover {
+    background: #f3f4f6;
+}

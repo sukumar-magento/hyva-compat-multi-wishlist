@@ -1,0 +1,549 @@
+<?php
+/**
+ * Copyright © Mage2Expert. All rights reserved.
+ *
+ * Hyvä replacement for Mage2Expert_MultiWishlist::catalog/product/addto/wishlist-modal.phtml.
+ *
+ * Fully page-cacheable like the original: the guest / picker state is built in the browser from the
+ * "multiwishlist" customer-data section. Opens for Hyvä's own wishlist buttons ([data-addto="wishlist"]) and
+ * for the base module's triggers ([data-action="multiwishlist-add"], e.g. "Move to Wishlist" in the cart),
+ * replacing the RequireJS widget and Magento UI modal.
+ */
+declare(strict_types=1);
+
+use Hyva\Theme\Model\ViewModelRegistry;
+use Hyva\Theme\ViewModel\HyvaCsp;
+use Hyva\Theme\ViewModel\LucideIcons;
+use Mage2Expert\MultiWishlist\Block\Catalog\AddToWishlistModal;
+use Magento\Framework\Escaper;
+
+/** @var AddToWishlistModal $block */
+/** @var Escaper $escaper */
+/** @var ViewModelRegistry $viewModels */
+/** @var HyvaCsp $hyvaCsp */
+
+/** @var LucideIcons $lucideIcons */
+$lucideIcons = $viewModels->require(LucideIcons::class);
+?>
+<dialog id="multiwishlist-modal"
+        class="mage2expert-multiwishlist-dialog m-auto w-full max-w-md rounded-lg p-0 shadow-xl"
+        aria-labelledby="multiwishlist-modal-title">
+    <div class="flex items-center justify-between gap-4 border-b border-gray-200 px-5 py-4">
+        <h2 id="multiwishlist-modal-title" class="text-lg font-semibold">
+            <?= $escaper->escapeHtml(__('Add to Wishlist')) ?>
+        </h2>
+        <button type="button"
+                class="rounded p-1 text-gray-500 hover:text-gray-900"
+                data-multiwishlist-close
+                aria-label="<?= $escaper->escapeHtmlAttr(__('Close')) ?>">
+            <?= $lucideIcons->xHtml('', 20, 20, ['aria-hidden' => 'true']) ?>
+        </button>
+    </div>
+
+    <div class="px-5 py-4">
+        <div id="multiwishlist-modal-loading" class="py-4 text-center text-gray-500">
+            <?= $escaper->escapeHtml(__('Loading...')) ?>
+        </div>
+
+        <div id="multiwishlist-modal-guest" class="space-y-4" hidden>
+            <p><?= $escaper->escapeHtml(__('Please sign in to save items to a wishlist.')) ?></p>
+            <a href="<?= $escaper->escapeUrl($block->getLoginUrl()) ?>" class="btn btn-primary">
+                <?= $escaper->escapeHtml(__('Sign In')) ?>
+            </a>
+        </div>
+
+        <form id="multiwishlist-modal-form" class="space-y-4" hidden>
+            <div id="multiwishlist-in-wishlists" hidden>
+                <p class="mb-2 text-sm font-semibold text-gray-700">
+                    <?= $escaper->escapeHtml(__('Saved in:')) ?>
+                </p>
+                <ul id="multiwishlist-in-list" class="divide-y divide-gray-200 rounded border border-gray-200"></ul>
+            </div>
+
+            <fieldset id="multiwishlist-existing-fieldset">
+                <legend id="multiwishlist-add-label" class="mb-2 text-sm font-semibold text-gray-700">
+                    <?= $escaper->escapeHtml(__('Select a wishlist')) ?>
+                </legend>
+                <div id="multiwishlist-existing-options" class="space-y-2"></div>
+            </fieldset>
+
+            <div id="multiwishlist-new-name-field">
+                <label for="multiwishlist-new-name" class="sr-only">
+                    <?= $escaper->escapeHtml(__('New wishlist name')) ?>
+                </label>
+                <input type="text"
+                       name="new_wishlist_name"
+                       id="multiwishlist-new-name"
+                       class="form-input w-full"
+                       maxlength="255"
+                       placeholder="<?= $escaper->escapeHtmlAttr(__('New wishlist name…')) ?>">
+            </div>
+
+            <div class="flex justify-end">
+                <button type="submit" class="btn btn-primary">
+                    <?= $escaper->escapeHtml(__('Add to Wishlist')) ?>
+                </button>
+            </div>
+        </form>
+    </div>
+</dialog>
+<script>
+(() => {
+    'use strict';
+
+    const urls = {
+        add: '<?= $escaper->escapeJs($block->getAddUrl()) ?>',
+        removeByProduct: '<?= $escaper->escapeJs($block->getRemoveByProductUrl()) ?>',
+        moveFromCart: '<?= $escaper->escapeJs($block->getMoveFromCartUrl()) ?>',
+        updateItem: '<?= $escaper->escapeJs($block->getUpdateItemUrl()) ?>',
+        section: BASE_URL + 'customer/section/load/'
+    };
+    const T = {
+        add: '<?= $escaper->escapeJs(__('Add to Wishlist')) ?>',
+        move: '<?= $escaper->escapeJs(__('Move to Wishlist')) ?>',
+        update: '<?= $escaper->escapeJs(__('Update Wishlist')) ?>',
+        remove: '<?= $escaper->escapeJs(__('Remove')) ?>',
+        removeFrom: '<?= $escaper->escapeJs(__('Remove from %1')) ?>',
+        selectWishlist: '<?= $escaper->escapeJs(__('Select a wishlist')) ?>',
+        addToAnother: '<?= $escaper->escapeJs(__('Add to another wishlist:')) ?>',
+        createNew: '<?= $escaper->escapeJs(__('Create a new wishlist')) ?>',
+        item: '<?= $escaper->escapeJs(__('item')) ?>',
+        items: '<?= $escaper->escapeJs(__('items')) ?>',
+        nameRequired: '<?= $escaper->escapeJs(__('Please enter a name for the new wishlist.')) ?>',
+        added: '<?= $escaper->escapeJs(__('Item added to your wishlist.')) ?>',
+        moved: '<?= $escaper->escapeJs(__('The item has been moved to your wishlist.')) ?>',
+        removed: '<?= $escaper->escapeJs(__('Item removed from your wishlist.')) ?>',
+        updated: '<?= $escaper->escapeJs(__('Your wishlist has been updated.')) ?>',
+        unableAdd: '<?= $escaper->escapeJs(__('Unable to add the item to your wishlist.')) ?>',
+        unableMove: '<?= $escaper->escapeJs(__('Unable to move the item to your wishlist.')) ?>',
+        unableRemove: '<?= $escaper->escapeJs(__('Unable to remove the item.')) ?>',
+        unableUpdate: '<?= $escaper->escapeJs(__('Unable to update the wishlist item.')) ?>',
+        configure: '<?= $escaper->escapeJs(
+            __('Please select the product options, then click "Add to Cart" or "Update Wishlist".')
+        ) ?>'
+    };
+    const SESSION_KEY_SUCCESS = 'mwl_pending_success';
+    const SESSION_KEY_NOTICE = 'mwl_pending_notice';
+
+    const dialog = document.getElementById('multiwishlist-modal');
+    const title = document.getElementById('multiwishlist-modal-title');
+    const loading = document.getElementById('multiwishlist-modal-loading');
+    const guest = document.getElementById('multiwishlist-modal-guest');
+    const form = document.getElementById('multiwishlist-modal-form');
+    const inWrap = document.getElementById('multiwishlist-in-wishlists');
+    const inList = document.getElementById('multiwishlist-in-list');
+    const addLabel = document.getElementById('multiwishlist-add-label');
+    const options = document.getElementById('multiwishlist-existing-options');
+    const newField = document.getElementById('multiwishlist-new-name-field');
+    const newName = document.getElementById('multiwishlist-new-name');
+    const submit = form.querySelector('button[type="submit"]');
+
+    const state = {productId: null, cartItemId: null, productFormData: null, trigger: null};
+
+    const showMessage = (type, text) => {
+        if (typeof window.dispatchMessages === 'function') {
+            window.dispatchMessages([{type, text}], 5000);
+        }
+    };
+
+    const post = (url, params) => {
+        const body = params instanceof URLSearchParams ? params : new URLSearchParams(params);
+        body.set('form_key', hyva.getFormKey());
+
+        return fetch(url, {
+            method: 'POST',
+            body,
+            headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'},
+            credentials: 'same-origin'
+        }).then((response) => {
+            if (!response.ok) {
+                throw new Error(String(response.status));
+            }
+            return response.json();
+        });
+    };
+
+    const reloadSections = () => window.dispatchEvent(new CustomEvent('reload-customer-section-data'));
+
+    const loadSection = () => fetch(urls.section + '?' + new URLSearchParams({
+        sections: 'multiwishlist',
+        force_new_section_timestamp: 'true',
+        _: String(Date.now())
+    }), {
+        headers: {'X-Requested-With': 'XMLHttpRequest'},
+        credentials: 'same-origin'
+    }).then((response) => response.json()).then((data) => (data && data.multiwishlist) || {});
+
+    const productFormData = (productId) => {
+        const productForm = document.getElementById('product_addtocart_form');
+        if (!productForm) {
+            return null;
+        }
+        const productField = productForm.querySelector('input[name="product"]');
+        if (productField && String(productField.value) !== String(productId)) {
+            return null;
+        }
+        const data = new URLSearchParams();
+        new FormData(productForm).forEach((value, key) => {
+            if (key !== 'mwl_wishlist_id' && key !== 'mwl_item_id' && typeof value === 'string') {
+                data.append(key, value);
+            }
+        });
+        // Hyvä renders the quantity field outside the form (form="product_addtocart_form").
+        document.querySelectorAll('[form="product_addtocart_form"][name]').forEach((field) => {
+            if (!data.has(field.name)) {
+                data.append(field.name, field.value);
+            }
+        });
+
+        return data;
+    };
+
+    const toggleNewName = () => {
+        const checked = form.querySelector('input[name="wishlist_id"]:checked');
+        const show = !checked || checked.value === '';
+        newField.hidden = !show;
+    };
+
+    const appendOption = (value, label, checked, count) => {
+        const id = 'multiwishlist-option-' + (value === '' ? 'new' : value);
+        const row = document.createElement('div');
+        const input = document.createElement('input');
+        const labelEl = document.createElement('label');
+
+        row.className = 'flex items-center gap-2';
+        input.type = 'radio';
+        input.name = 'wishlist_id';
+        input.id = id;
+        input.value = value;
+        input.checked = checked;
+        input.className = 'form-radio';
+        labelEl.htmlFor = id;
+        labelEl.className = 'flex-1 cursor-pointer' + (value === '' ? ' font-semibold' : '');
+        labelEl.textContent = label;
+        row.appendChild(input);
+        row.appendChild(labelEl);
+
+        if (count !== undefined && value !== '') {
+            const countEl = document.createElement('span');
+            countEl.className = 'text-sm text-gray-500';
+            countEl.textContent = count + ' ' + (Number(count) === 1 ? T.item : T.items);
+            row.appendChild(countEl);
+        }
+        options.appendChild(row);
+    };
+
+    const render = (data) => {
+        const isLoggedIn = !!(data && data.isLoggedIn);
+        const wishlists = (data && data.wishlists) || [];
+        const productId = parseInt(state.productId, 10);
+
+        loading.hidden = true;
+        guest.hidden = isLoggedIn;
+        form.hidden = !isLoggedIn;
+        if (!isLoggedIn) {
+            return;
+        }
+
+        const has = (wishlist) => (wishlist.productIds || []).map(Number).indexOf(productId) !== -1;
+        const inWishlists = wishlists.filter(has);
+        const addWishlists = wishlists.filter((wishlist) => !has(wishlist));
+
+        inList.replaceChildren();
+        inWishlists.forEach((wishlist) => {
+            const li = document.createElement('li');
+            const name = document.createElement('span');
+            const button = document.createElement('button');
+
+            li.className = 'flex items-center justify-between gap-2 px-3 py-2';
+            name.textContent = wishlist.name;
+            button.type = 'button';
+            button.className = 'text-sm text-red-700 underline hover:no-underline';
+            button.dataset.multiwishlistRemove = wishlist.id;
+            button.textContent = T.remove;
+            button.setAttribute('aria-label', T.removeFrom.replace('%1', wishlist.name));
+            li.appendChild(name);
+            li.appendChild(button);
+            inList.appendChild(li);
+        });
+        inWrap.hidden = inWishlists.length === 0;
+
+        options.replaceChildren();
+        addWishlists.forEach((wishlist, index) => appendOption(
+            String(wishlist.id),
+            wishlist.name,
+            index === 0,
+            wishlist.itemsCount
+        ));
+        appendOption('', T.createNew, addWishlists.length === 0);
+        addLabel.textContent = inWishlists.length ? T.addToAnother : T.selectWishlist;
+        toggleNewName();
+    };
+
+    const firstFocusable = () => dialog.querySelector(
+        '#multiwishlist-modal-form:not([hidden]) input[name="wishlist_id"]:checked, ' +
+        '#multiwishlist-modal-guest:not([hidden]) a'
+    );
+
+    const refresh = () => loadSection().then(render).catch(() => render({isLoggedIn: false}));
+
+    const open = (trigger, productId, cartItemId) => {
+        state.trigger = trigger;
+        state.productId = productId;
+        state.cartItemId = cartItemId || null;
+        state.productFormData = cartItemId ? null : productFormData(productId);
+
+        title.textContent = cartItemId ? T.move : T.add;
+        loading.hidden = false;
+        guest.hidden = true;
+        form.hidden = true;
+        newName.value = '';
+        if (!dialog.open) {
+            dialog.showModal();
+        }
+        refresh().then(() => {
+            const target = firstFocusable();
+            if (target) {
+                target.focus();
+            }
+        });
+    };
+
+    const close = () => {
+        if (dialog.open) {
+            dialog.close();
+        }
+    };
+
+    dialog.addEventListener('close', () => {
+        const trigger = state.trigger;
+        state.trigger = null;
+        if (trigger && trigger.isConnected) {
+            trigger.focus();
+        }
+    });
+    dialog.addEventListener('click', (event) => {
+        if (event.target === dialog || event.target.closest('[data-multiwishlist-close]')) {
+            close();
+        }
+    });
+    form.addEventListener('change', (event) => {
+        if (event.target.name === 'wishlist_id') {
+            toggleNewName();
+        }
+    });
+
+    inList.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-multiwishlist-remove]');
+        if (!button) {
+            return;
+        }
+        button.disabled = true;
+        post(urls.removeByProduct, {wishlist_id: button.dataset.multiwishlistRemove, product: state.productId})
+            .then((response) => {
+                if (response.success) {
+                    showMessage('success', response.message || T.removed);
+                    reloadSections();
+                    return refresh().then(() => {
+                        const target = firstFocusable();
+                        if (target) {
+                            target.focus();
+                        }
+                    });
+                }
+                if (response.login_required) {
+                    window.location.reload();
+                    return null;
+                }
+                button.disabled = false;
+                showMessage('error', response.message || T.unableRemove);
+                return null;
+            })
+            .catch(() => {
+                button.disabled = false;
+                showMessage('error', T.unableRemove);
+            });
+    });
+
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const checked = form.querySelector('input[name="wishlist_id"]:checked');
+        const isMove = !!state.cartItemId;
+        const params = new URLSearchParams();
+
+        if ((!checked || checked.value === '') && !newName.value.trim()) {
+            newName.setCustomValidity(T.nameRequired);
+            newName.reportValidity();
+            newName.addEventListener('input', () => newName.setCustomValidity(''), {once: true});
+            return;
+        }
+
+        params.set('product', state.productId);
+        params.set('wishlist_id', checked ? checked.value : '');
+        params.set('new_wishlist_name', checked && checked.value !== '' ? '' : newName.value.trim());
+        if (isMove) {
+            params.set('cart_item_id', state.cartItemId);
+        } else if (state.productFormData) {
+            state.productFormData.forEach((value, key) => {
+                if (!params.has(key)) {
+                    params.append(key, value);
+                }
+            });
+        }
+
+        submit.disabled = true;
+        post(isMove ? urls.moveFromCart : urls.add, params)
+            .then((response) => {
+                submit.disabled = false;
+                if (response.success) {
+                    if (isMove) {
+                        try {
+                            window.sessionStorage.setItem(SESSION_KEY_SUCCESS, response.message || T.moved);
+                        } catch (e) {
+                            // sessionStorage unavailable - the cart still reloads
+                        }
+                        reloadSections();
+                        window.location.reload();
+                        return;
+                    }
+                    close();
+                    reloadSections();
+                    showMessage('success', response.message || T.added);
+                } else if (response.login_required) {
+                    window.location.reload();
+                } else {
+                    showMessage('error', response.message || (isMove ? T.unableMove : T.unableAdd));
+                }
+            })
+            .catch(() => {
+                submit.disabled = false;
+                showMessage('error', isMove ? T.unableMove : T.unableAdd);
+            });
+    });
+
+    const productIdFromHyvaButton = (button) => {
+        const handler = button.getAttribute('@click.prevent') || button.getAttribute('x-on:click.prevent') ||
+            button.getAttribute('@click') || button.getAttribute('x-on:click') || '';
+        const match = handler.match(/addToWishlist\(\s*(\d+)\s*\)/);
+
+        return match ? match[1] : null;
+    };
+
+    const updateWishlistItem = (trigger) => {
+        const params = productFormData(state.productId || '') || new URLSearchParams();
+        const productForm = document.getElementById('product_addtocart_form');
+        if (productForm) {
+            new FormData(productForm).forEach((value, key) => {
+                if (key !== 'mwl_wishlist_id' && key !== 'mwl_item_id' && !params.has(key)) {
+                    params.append(key, value);
+                }
+            });
+        }
+        params.set('wishlist_id', trigger.dataset.mwlWishlistId);
+        params.set('item_id', trigger.dataset.mwlItemId);
+
+        post(urls.updateItem, params)
+            .then((response) => {
+                if (response.success) {
+                    reloadSections();
+                    showMessage('success', response.message || T.updated);
+                } else {
+                    showMessage('error', response.message || T.unableUpdate);
+                }
+            })
+            .catch(() => showMessage('error', T.unableUpdate));
+    };
+
+    // Capture phase: runs before Hyvä's own Alpine handler on the wishlist buttons.
+    document.addEventListener('click', (event) => {
+        const trigger = event.target.closest('[data-action="multiwishlist-add"], [data-addto="wishlist"]');
+        if (!trigger) {
+            return;
+        }
+        const productId = trigger.dataset.productId || productIdFromHyvaButton(trigger);
+        if (!productId) {
+            return;
+        }
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+        if (trigger.dataset.mwlUpdate === '1') {
+            state.productId = productId;
+            updateWishlistItem(trigger);
+            return;
+        }
+        open(trigger, productId, trigger.dataset.cartItemId || null);
+    }, true);
+
+    // Product page opened from a wishlist item that needs options ("Add to Cart" in a wishlist).
+    const initConfigure = () => {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('mwl_configure') !== '1') {
+            return;
+        }
+        showMessage('notice', T.configure);
+
+        const wishlistId = params.get('mwl_wishlist_id');
+        const itemId = params.get('mwl_item_id');
+        const productForm = document.getElementById('product_addtocart_form');
+
+        if (wishlistId && itemId && productForm) {
+            [['mwl_wishlist_id', wishlistId], ['mwl_item_id', itemId]].forEach(([name, value]) => {
+                if (!productForm.querySelector('input[name="' + name + '"]')) {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = name;
+                    input.id = name + '_field';
+                    input.value = value;
+                    productForm.appendChild(input);
+                }
+            });
+
+            const button = document.querySelector('#add-to-wishlist, [data-action="multiwishlist-add"]');
+            if (button) {
+                button.dataset.mwlUpdate = '1';
+                button.dataset.mwlWishlistId = wishlistId;
+                button.dataset.mwlItemId = itemId;
+                button.setAttribute('title', T.update);
+                button.setAttribute('aria-label', T.update);
+                const label = document.createElement('span');
+                label.className = 'mage2expert-multiwishlist-update-label';
+                label.textContent = T.update;
+                button.appendChild(label);
+            }
+        }
+
+        try {
+            const url = new URL(window.location.href);
+            ['mwl_configure', 'mwl_wishlist_id', 'mwl_item_id'].forEach((key) => url.searchParams.delete(key));
+            window.history.replaceState({}, '', url.toString());
+        } catch (e) {
+            // URL / history API unavailable
+        }
+    };
+
+    const showPending = () => {
+        try {
+            const success = window.sessionStorage.getItem(SESSION_KEY_SUCCESS);
+            if (success) {
+                window.sessionStorage.removeItem(SESSION_KEY_SUCCESS);
+                showMessage('success', success);
+            }
+            const notice = window.sessionStorage.getItem(SESSION_KEY_NOTICE);
+            if (notice) {
+                window.sessionStorage.removeItem(SESSION_KEY_NOTICE);
+                showMessage('notice', notice);
+            }
+        } catch (e) {
+            // sessionStorage unavailable
+        }
+    };
+
+    // Hyvä's message component only listens for messages once Alpine has initialised.
+    window.addEventListener('alpine:initialized', () => {
+        showPending();
+        initConfigure();
+    }, {once: true});
+})();
+</script>
+<?php $hyvaCsp->registerInlineScript() ?>

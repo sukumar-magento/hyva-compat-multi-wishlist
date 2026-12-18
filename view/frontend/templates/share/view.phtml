@@ -1,0 +1,74 @@
+<?php
+/**
+ * Copyright © Mage2Expert. All rights reserved.
+ *
+ * Hyvä replacement for Mage2Expert_MultiWishlist::share/view.phtml (shared wishlist page).
+ * Add to Cart posts the form directly - no RequireJS catalogAddToCart widget needed.
+ */
+declare(strict_types=1);
+
+use Mage2Expert\MultiWishlist\Block\Share\View;
+use Magento\Framework\Escaper;
+
+/** @var View $block */
+/** @var Escaper $escaper */
+
+$wishlist = $block->getWishlist();
+if (!$wishlist) {
+    return;
+}
+$items = $wishlist->getItems();
+?>
+<?php if ($items): ?>
+    <ul class="mage2expert-multiwishlist-shared mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <?php foreach ($items as $item): ?>
+            <?php $product = $block->getItemProduct($item); ?>
+            <?php if (!$product) {
+                continue;
+            } ?>
+            <?php $addLabel = __('Add to Cart') . ' ' . $product->getName(); ?>
+            <li class="card flex flex-col gap-3" id="product-item-info_<?= (int)$product->getId() ?>">
+                <a href="<?= $escaper->escapeUrl($product->getProductUrl()) ?>" class="block" tabindex="-1">
+                    <img class="mx-auto h-auto max-w-full"
+                         src="<?= $escaper->escapeUrl($block->getProductImageUrl($product)) ?>"
+                         loading="lazy"
+                         alt="<?= $escaper->escapeHtmlAttr($product->getName()) ?>"
+                         width="<?= (int)$block->getImageWidth() ?>">
+                </a>
+                <p class="font-semibold">
+                    <a class="hover:underline" href="<?= $escaper->escapeUrl($product->getProductUrl()) ?>">
+                        <?= $escaper->escapeHtml($product->getName()) ?>
+                    </a>
+                </p>
+                <p class="text-lg font-semibold"><?= /* @noEscape */ $block->getFormattedPrice($product) ?></p>
+                <div class="mt-auto">
+                    <?php if ($product->isSaleable()): ?>
+                        <?php if ($block->needsOptions($product)): ?>
+                            <a href="<?= $escaper->escapeUrl($product->getProductUrl()) ?>"
+                               class="btn btn-primary"
+                               aria-label="<?= $escaper->escapeHtmlAttr($addLabel) ?>">
+                                <?= $escaper->escapeHtml(__('Add to Cart')) ?>
+                            </a>
+                        <?php else: ?>
+                            <form action="<?= $escaper->escapeUrl($block->getAddToCartUrl($product)) ?>"
+                                  method="post">
+                                <input type="hidden" name="product" value="<?= (int)$product->getId() ?>">
+                                <input type="hidden" name="form_key"
+                                       value="<?= $escaper->escapeHtmlAttr($block->getFormKey()) ?>">
+                                <button type="submit"
+                                        class="btn btn-primary"
+                                        aria-label="<?= $escaper->escapeHtmlAttr($addLabel) ?>">
+                                    <?= $escaper->escapeHtml(__('Add to Cart')) ?>
+                                </button>
+                            </form>
+                        <?php endif; ?>
+                    <?php else: ?>
+                        <p class="text-gray-600"><?= $escaper->escapeHtml(__('Out of stock')) ?></p>
+                    <?php endif; ?>
+                </div>
+            </li>
+        <?php endforeach; ?>
+    </ul>
+<?php else: ?>
+    <p class="message info empty"><span><?= $escaper->escapeHtml(__('This wishlist has no items.')) ?></span></p>
+<?php endif; ?>

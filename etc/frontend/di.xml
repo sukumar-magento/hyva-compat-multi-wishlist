@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Mage2Expert. All rights reserved.
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <!-- On Hyvä store views, templates in this module replace Mage2Expert_MultiWishlist's templates -->
+    <type name="Hyva\CompatModuleFallback\Model\CompatModuleRegistry">
+        <arguments>
+            <argument name="compatModules" xsi:type="array">
+                <item name="mage2expert-multi-wishlist" xsi:type="array">
+                    <item name="original_module" xsi:type="string">Mage2Expert_MultiWishlist</item>
+                    <item name="compat_module" xsi:type="string">Mage2Expert_HyvaCompatMultiWishlist</item>
+                </item>
+            </argument>
+        </arguments>
+    </type>
+    <!-- Hyvä only: avoids a duplicate layout build on the wishlist view page (see the plugin class) -->
+    <type name="Mage2Expert\MultiWishlist\Controller\Customer\Wishlist\View">
+        <plugin name="mage2expert_hyva_multiwishlist_init_view"
+                type="Mage2Expert\HyvaCompatMultiWishlist\Plugin\InitViewBeforeWishlistView"/>
+    </type>
+    <type name="Mage2Expert\HyvaCompatMultiWishlist\Plugin\InitViewBeforeWishlistView">
+        <arguments>
+            <argument name="view" xsi:type="object">Magento\Framework\App\ViewInterface\Proxy</argument>
+        </arguments>
+    </type>
+</config>
